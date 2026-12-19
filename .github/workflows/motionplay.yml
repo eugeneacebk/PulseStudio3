@@ -1,0 +1,30 @@
+name: MotionPlay APK
+on:
+  push:
+    paths: ['**/MotionPlay/**', 'MotionPlay/**', 'src/**', '*.gradle', 'gradle.properties', '.github/workflows/motionplay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.9'
+      - name: Test and build APK
+        run: |
+          if [ -f MotionPlay/settings.gradle ]; then cd MotionPlay; fi
+          gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace
+          cp "$(find build/outputs/apk/debug -name '*.apk' -print -quit)" "$RUNNER_TEMP/MotionPlay.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MotionPlay-debug
+          path: ${{ runner.temp }}/MotionPlay.apk
+          if-no-files-found: error
