@@ -39,3 +39,47 @@ jobs:
           name: MotionPlay-debug
           path: ${{ runner.temp }}/MotionPlay.apk
           if-no-files-found: error
+      - name: Launch NEON on Android emulator
+        if: contains(github.event.head_commit.message, '[device-test]')
+        timeout-minutes: 10
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          image="system-images;android-33;google_apis;x86_64"
+          sdkmanager "$image" "emulator" >/dev/null
+          echo no | avdmanager create avd --name neon --package "$image" -d pixel_4
+          if test -e /dev/kvm; then sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm; fi
+          emulator -avd neon -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader -camera-back none -camera-front none > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'tail -20 "$RUNNER_TEMP/emulator.log"; adb logcat -d -s AndroidRuntime:E | tail -50; adb emu kill || true' EXIT
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+          adb shell input keyevent 82
+          adb shell wm size 720x1280
+          adb install -t "$RUNNER_TEMP/MotionPlay.apk"
+          adb shell am start -W -n app.motionplay.rhythm/.MainActivity
+          sleep 6
+          mkdir -p "$RUNNER_TEMP/shots"
+          cd "$RUNNER_TEMP/shots"
+          adb exec-out screencap -p > menu.png
+          adb shell input tap 304 398
+          sleep 5
+          adb exec-out screencap -p > rooftops.png
+          adb shell input tap 1070 620
+          sleep 1
+          adb exec-out screencap -p > jump.png
+          adb shell pidof app.motionplay.rhythm
+          adb logcat -d -s MotionPlay:I | grep "NEON playback started"
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          for p in Path('.').glob('*.png'):
+              b=p.read_bytes()
+              w,h=struct.unpack('>II',b[16:24])
+              print(p,w,h,len(b))
+              assert w>h and len(b)>15000
+          assert Path('menu.png').read_bytes()!=Path('rooftops.png').read_bytes()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[device-test]')
+        with:
+          name: MotionPlay-screens
+          path: ${{ runner.temp }}/shots/*.png

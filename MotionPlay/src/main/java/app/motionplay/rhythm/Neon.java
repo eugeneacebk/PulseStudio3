@@ -86,7 +86,7 @@ final class Neon extends View {
         if(mode==1){
             if(!visible)ready=0;
             else if(ready==0)ready=now;
-            if(ready>0&&now-ready>=3200){mode=2;host.song.player.start();}
+            if(ready>0&&now-ready>=3200){mode=2;host.song.player.start();android.util.Log.i("MotionPlay","NEON playback started");}
         }
         Route a=route;
         if(mode==2){
