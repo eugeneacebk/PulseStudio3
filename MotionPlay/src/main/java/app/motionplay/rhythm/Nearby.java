@@ -20,7 +20,8 @@ final class Nearby {
     ExecutorService sender;
     TextView log;
     ScrollView scroll;
-    Button send,share;
+    Button send,share,accept;
+    int invitation=-1;
     Nearby(MainActivity a){host=a;}
     void open(){
         if(Build.VERSION.SDK_INT>=31&&host.checkSelfPermission("android.permission.BLUETOOTH_CONNECT")!=PackageManager.PERMISSION_GRANTED){
@@ -49,6 +50,11 @@ final class Nearby {
         host.runOnUiThread(()->{
             if(id!=generation)return;
             if(log.length()>6000)log.setText("");
+            if(s.startsWith("Друг · MotionPlay • Долина эха.")){
+                for(int i=0;i<MainActivity.STYLES.length;i++)if(s.contains(MainActivity.STYLES[i])){
+                    invitation=i;accept.setEnabled(true);
+                }
+            }
             log.append(s+"\n");
             scroll.post(()->scroll.fullScroll(android.view.View.FOCUS_DOWN));
             send.setEnabled(out!=null);share.setEnabled(out!=null);
@@ -78,9 +84,14 @@ final class Nearby {
         LinearLayout row=new LinearLayout(host);box.addView(row);
         send=new Button(host);send.setText("Отправить");row.addView(send);
         share=new Button(host);share.setText("Мой стиль");row.addView(share);
+        invitation=-1;
+        accept=new Button(host);accept.setText("Принять");accept.setEnabled(false);row.addView(accept);
         send.setOnClickListener(v->{write(id,field.getText().toString());field.setText("");});
         share.setOnClickListener(v->write(id,host.neon.invite()));
         AlertDialog dialog=new AlertDialog.Builder(host).setView(box).setNegativeButton("Выйти",null).create();
+        accept.setOnClickListener(v->{
+            if(invitation>=0){dialog.dismiss();host.changeStyle(invitation);}
+        });
         dialog.setOnDismissListener(d->{if(id==generation)close();});dialog.show();
         line(id,server?"Жду второго игрока…":"Подключение…");
         new Thread(()->{

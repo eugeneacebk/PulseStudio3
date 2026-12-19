@@ -36,4 +36,15 @@ public class RouteTest {
         r.advance(850);assertEquals(0,r.pulse(),.001);
         r.advance(1000);assertEquals(1,r.pulse(),.001);
     }
+
+    @Test public void genreBonuses(){
+        Route a=map(0);a.lives=3;
+        for(int i=0;i<3;i++){a.advance(a.events.get(i));a.act(a.guard());a.advance(a.time+5);}
+        assertEquals(4,a.lives);
+        for(int s=1;s<=2;s++){
+            Route b=map(s);
+            for(int i=0;i<2;i++){b.advance(b.events.get(i));b.act(b.guard());b.advance(b.time+5);}
+            assertEquals(s==1?510:550,b.score);
+        }
+    }
 }

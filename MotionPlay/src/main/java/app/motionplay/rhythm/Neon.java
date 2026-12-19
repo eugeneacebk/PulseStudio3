@@ -70,7 +70,7 @@ final class Neon extends View {
         panel(c,x,y,width,.117f,color);
         text(c,s,x,y,.041f,color==teal||color==gold?ink:white);
     }
-    final String[] tales={"Разбуди корни затонувшего леса","Верни голос приливным колоколам","Укрой последний огонь от стражей"};
+    final String[] tales={"3 попадания подряд лечат","Пары попаданий дают ещё 80 очков","Точный щит даёт ещё 120 очков"};
     int earned;
     int pref(String k){return host.getPreferences(0).getInt(k,0);}
     String record(){return "high"+host.style+(host.chosen==null?"":"custom");}
@@ -143,6 +143,7 @@ final class Neon extends View {
         if(mode==1){
             panel(c,.5f,.414f,.67f,.36f,0xe90a1627);
             text(c,visible?String.valueOf(1+(3199-now+ready)/1000):"Покажи плечи и кисти",.5f,.32f,.068f,teal);
+            text(c,new String[]{"Разбуди корни затонувшего леса","Верни голос приливным колоколам","Укрой последний огонь от стражей"}[host.style],.5f,.669f,.037f,gold);
             text(c,host.camera?"Прыжок — подними кисти выше плеч":"Шипы — прыгай. Страж — ставь щит.",.5f,.438f,.041f,white);
             text(c,host.camera?"Щит — разведи руки ниже плеч":"Действуй, когда метка дойдёт до центра",.5f,.525f,.037f,gold);
         }else{

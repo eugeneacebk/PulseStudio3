@@ -55,6 +55,9 @@ final class Route {
                 if(great)perfect++;
                 score+=(great?200:100)+min(10,combo)*10;
                 word=great?"В РИТМ!":"ЕСТЬ!";
+                if(style==0&&combo%3==0&&lives<4){lives++;word="+1 ИСКРА";}
+                if(style==1&&combo%2==0){score+=80;word="ДУЭТ +80";}
+                if(style==2&&guard()&&great){score+=120;word="ОТРАЖЕНИЕ +120";}
             }else if(until() < -window()){
                 lives--;combo=0;word="−1 ИСКРА";
             }else break;
