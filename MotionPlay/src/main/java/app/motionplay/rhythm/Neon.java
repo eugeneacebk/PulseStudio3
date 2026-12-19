@@ -145,6 +145,7 @@ final class Neon extends View {
     @Override public boolean onTouchEvent(MotionEvent e){
         if((e.getActionMasked()!=0&&e.getActionMasked()!=MotionEvent.ACTION_POINTER_DOWN)||w==0)return true;
         float x=e.getX(e.getActionIndex())/w,y=e.getY(e.getActionIndex())/h;
+        android.util.Log.i("MotionPlay","input "+mode+" @ "+x+","+y+" loading="+host.loading+" song="+(host.song!=null));
         if(mode==0){
             if(host.loading)return true;
             if(x>.7f&&y>.78f){host.classic(true);return true;}
