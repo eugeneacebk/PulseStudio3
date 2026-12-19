@@ -3,7 +3,7 @@ import java.util.*;
 import static java.lang.Math.*;
 final class Route {
     static final int AIR=820;
-    final int duration,style;
+    int duration; final int style;
     final List<Integer> beats,events=new ArrayList<>();
     final List<Boolean> guards=new ArrayList<>();
     int time,beat,index,score,perfect,combo,lives=4,notice=-2000,jumpAt=-2000,shieldAt=-2000,lastAction=-2000;
@@ -27,6 +27,31 @@ final class Route {
         if(events.isEmpty()&&!grid.isEmpty()){
             events.add(grid.get(grid.size()/2));guards.add(false);
         }
+    }
+    int start,variant;
+    static Route section(List<Integer> grid,int duration,int style,int start,int variant,boolean duel){
+        Route r=new Route(grid,duration,style);
+        r.variant=variant;
+        if(variant!=0){
+            r.events.clear();r.guards.clear();
+            int next=Math.min(3000,duration-900);
+            Random rng=new Random(variant);
+            for(int t:grid){
+                if(t<next||t>duration-600)continue;
+                r.events.add(t);
+                boolean surge=(t>=72000&&t<94000);
+                r.guards.add(surge?r.events.size()%2==0:rng.nextInt(5)<2);
+                next=t+(surge?1150:1450+rng.nextInt(650));
+            }
+        }
+        int end=duel?Math.min(duration,start+30000):duration;
+        r.start=start;r.time=start;r.duration=end;
+        for(int i=r.events.size()-1;i>=0;i--){
+            int t=r.events.get(i);
+            if(t<start+1250||t>end-470){r.events.remove(i);r.guards.remove(i);}
+        }
+        while(r.beat<grid.size()&&grid.get(r.beat)<start)r.beat++;
+        return r;
     }
     boolean guard(){return index<events.size()&&guards.get(index);}
     int until(){return index>=events.size()?99999:events.get(index)-time;}

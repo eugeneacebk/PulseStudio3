@@ -22,10 +22,10 @@ final class Neon extends View {
         super(owner);host=owner;world=scene;world.cloak=owner.getPreferences(0).getInt("cloak",0);
     }
     void begin(){
-        route=new Route(host.song.chart.beats,host.song.duration,host.style);
+        route=host.exchange.make(host.song,host.duel);
         world.route=route;world.lobby=false;
         mode=1;seen=ready=0;raised=wide=false;
-        host.song.player.seekTo(0);
+        host.song.player.seekTo(route.start,android.media.MediaPlayer.SEEK_CLOSEST);
     }
     void pause(){
         if(mode==2||mode==1){host.song.player.pause();mode=3;}
@@ -73,11 +73,8 @@ final class Neon extends View {
     final String[] tales={"3 попадания подряд лечат","Пары попаданий дают ещё 80 очков","Точный щит даёт ещё 120 очков"};
     int earned;
     int pref(String k){return host.getPreferences(0).getInt(k,0);}
-    String record(){return "high"+host.style+(host.chosen==null?"":"custom");}
-    String invite(){
-        return "MotionPlay • Долина эха. Мой выбор — "+MainActivity.STYLES[host.style]+
-          ". Открой этот стиль в меню и пройди под его музыку. Мой рекорд на встроенном треке — "+pref("high"+host.style)+"!";
-    }
+    String record(){return host.duel==null?"full"+host.song.track+host.song.id:host.duel.key();}
+    String invite(){return host.exchange.invite(host.exchange.current(0));}
     void wardrobe(){
         String[] names={"Коралл","Бирюза","Янтарь","Северное сияние"};
         int[] cost={0,6,12,0};
@@ -98,22 +95,22 @@ final class Neon extends View {
         c.drawRect(0,0,w,h,p);p.setShader(null);
         text(c,"M O T I O N P L A Y    /    I",.24f,.105f,.034f,teal);
         text(c,"Долина эха",.24f,.229f,.094f,white);
-        text(c,tales[host.style],.24f,.333f,.033f,white);
+        text(c,host.song==null?"":Exchange.shortName(host.song.artist)+"   /   "+(host.style==0?"Ambient":host.style==1?"Electro":"Breakbeat"),.24f,.333f,.033f,white);
         panel(c,.24f,.431f,.377f,.093f,0xc1142234);
         text(c,host.loading?"Настройка звука…":"‹     "+host.title+"     ›",.24f,.431f,.039f,gold);
         key(c,.24f,.561f,.377f,"Начать путь",teal);
         key(c,.144f,.702f,.185f,"Камера",0xd01b3144);
         key(c,.338f,.702f,.181f,"Мой трек",0xd01b3144);
-        text(c,"Пройдено стилей   "+Integer.bitCount(pref("map"))+" / 3     •     Ноты   "+pref("notes"),.24f,.838f,.035f,white);
+        key(c,.24f,.847f,.376f,"Сыграть бурю   •   1:05",0xff365671);
         key(c,.557f,.892f,.174f,"Шарфы",0xd0101d31);
         key(c,.74f,.892f,.172f,"Чат",0xd0101d31);
-        key(c,.898f,.892f,.13f,"Зов",0xd0101d31);
+        key(c,.898f,.892f,.14f,"Вызов",0xd0101d31);
     }
     void complete(){
         mode=4;host.song.player.pause();host.stopCamera();
         earned=route.perfect/3+(route.cleared?3:0);
         int map=pref("map");
-        if(route.cleared&&host.chosen==null)map|=1<<host.style;
+        if(route.cleared&&host.chosen==null&&host.duel==null)map|=1<<host.style;
         host.getPreferences(0).edit().putInt(record(),max(pref(record()),route.score))
              .putInt("map",map).putInt("notes",pref("notes")+earned).apply();
     }
@@ -124,7 +121,7 @@ final class Neon extends View {
             else if(ready==0)ready=now;
             if(ready>0&&now-ready>=3200){
                 mode=2;host.song.player.start();
-                android.util.Log.i("MotionPlay","Echo playback started");
+                android.util.Log.i("MotionPlay","Echo playback started "+route.start);
             }
         }
         Route a=route;
@@ -137,9 +134,9 @@ final class Neon extends View {
         text(c,"‹  Меню",.105f,.07f,.035f,white);
         text(c,"Искры  "+a.lives,.29f,.07f,.035f,gold);
         text(c,"Счёт   "+a.score,.49f,.07f,.04f,white);
-        text(c,"Серия   "+a.combo,.68f,.07f,.035f,white);
+        text(c,Challenge.clock(a.time),.68f,.07f,.035f,white);
         text(c,"Ⅱ   Пауза",.87f,.07f,.036f,teal);
-        p.setColor(teal);c.drawRect(.054f*w,.12f*h,(.054f+.892f*a.time/a.duration)*w,.124f*h,p);
+        p.setColor(teal);c.drawRect(.054f*w,.12f*h,(.054f+.892f*(a.time-a.start)/(a.duration-a.start))*w,.124f*h,p);
         if(mode==1){
             panel(c,.5f,.414f,.67f,.36f,0xe90a1627);
             text(c,visible?String.valueOf(1+(3199-now+ready)/1000):"Покажи плечи и кисти",.5f,.32f,.068f,teal);
@@ -147,6 +144,7 @@ final class Neon extends View {
             text(c,host.camera?"Прыжок — подними кисти выше плеч":"Шипы — прыгай. Страж — ставь щит.",.5f,.438f,.041f,white);
             text(c,host.camera?"Щит — разведи руки ниже плеч":"Действуй, когда метка дойдёт до центра",.5f,.525f,.037f,gold);
         }else{
+            if(host.song.track==3&&a.time>=72000&&a.time<74000)text(c,"Б У Р Я",.5f,.39f,.045f,white);
             int left=a.until(),color=a.guard()?teal:gold;
             if(host.camera&&!visible)text(c,"Верни руки в кадр",.5f,.31f,.047f,rose);
             else if(left<1200){
@@ -171,10 +169,11 @@ final class Neon extends View {
             panel(c,.5f,.5f,.64f,.75f,0xf00d192d);
             text(c,mode==3?"Пауза":route.cleared?"Долина звучит":"Искры погасли",.5f,.247f,.074f,teal);
             text(c,route.score+" очков",.5f,.371f,.067f,white);
-            text(c,"Точно  "+route.perfect+"   •   Рекорд  "+pref(record())+(mode==4?"   •   Ноты  +"+earned:""),.5f,.48f,.039f,gold);
+            text(c,host.duel!=null&&host.duel.points>0?"Друг  "+host.duel.points+"   /   Разница  "+(route.score-host.duel.points):"Точно  "+route.perfect+"   •   Рекорд  "+pref(record())+(mode==4?"   •   Ноты  +"+earned:""),.5f,.48f,.039f,gold);
             key(c,.365f,.619f,.24f,mode==3?"Продолжить":"Ещё раз",teal);
             key(c,.635f,.619f,.24f,"Меню",0xff33435d);
-            if(mode==4)key(c,.5f,.769f,.51f,"Поделиться стилем",0xff233350);
+            key(c,.365f,.769f,.24f,mode==4&&host.duel!=null?"Ответить":"Момент",0xff233350);
+            key(c,.635f,.769f,.24f,host.exchange.saved()?"♥ Сохранено":"♡ В избранное",0xff233350);
         }
         if(host.active)postInvalidateOnAnimation();
     }
@@ -186,8 +185,9 @@ final class Neon extends View {
             if(y>.81f&&x>.46f){
                 if(x<.65f)wardrobe();else if(x<.83f)host.chat.open();else host.share();
             }else if(x>.045f&&x<.44f){
-                if(abs(y-.43f)<.057f)host.changeStyle((host.style+(x<.24f?2:1))%3);
+                if(abs(y-.43f)<.057f)host.changeStyle(((host.song==null?0:host.song.track)+(x<.24f?3:1))%4);
                 else if(abs(y-.56f)<.067f)host.start(false);
+                else if(abs(y-.847f)<.065f)host.load(null,3,new Challenge(3,65000,0,"B"),false);
                 else if(abs(y-.70f)<.07f){if(x<.24f)host.start(true);else host.choose();}
             }
         }else if(mode<3){
@@ -197,10 +197,14 @@ final class Neon extends View {
                 synchronized(route){route.advance(host.song.player.getCurrentPosition());route.act(x<.5f);}
             }
         }else if(abs(y-.62f)<.068f&&x>.23f&&x<.77f){
-            if(x>.5f)host.home();
+            if(x>.5f){host.duel=null;host.home();}
             else if(mode==3){ready=0;mode=1;}
             else host.start(host.camera);
-        }else if(mode==4&&abs(y-.77f)<.06f)host.share();
+        }else if(abs(y-.77f)<.06f&&!host.loading){
+            if(x>.5f)host.exchange.favorite();
+            else if(mode==4&&host.duel!=null)host.exchange.text(host.exchange.current(route.score));
+            else host.exchange.pick();
+        }
         return true;
     }
 }

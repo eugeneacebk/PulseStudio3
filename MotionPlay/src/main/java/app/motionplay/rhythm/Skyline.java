@@ -11,6 +11,7 @@ import static java.lang.Math.*;
 
 final class Skyline implements GLSurfaceView.Renderer {
     static final int CYAN=0x5effee,ROSE=0xff5398,GOLD=0xffce68,BLUE=0x697cff;
+    volatile boolean alt;
     volatile int style,cloak;
     int accent,base;
     volatile Route route;
@@ -43,7 +44,7 @@ final class Skyline implements GLSurfaceView.Renderer {
         sky=link("attribute vec2 pos; void main(){gl_Position=vec4(pos,0.,1.);}", """
             precision highp float;
             uniform vec2 size;
-            uniform float beat, clock, theme;
+            uniform float beat, clock, theme, storm, garden;
             float hash(vec2 p){return fract(sin(dot(p,vec2(34.273,67.785)))*3424.543);}
             float noise(vec2 p){
                 vec2 i=floor(p),u=fract(p);
@@ -78,6 +79,17 @@ final class Skyline implements GLSurfaceView.Renderer {
                     float ripple=noise(st*vec2(12.,195.)+clock*.27);
                     col=mix(top,mist,.15+.29*uv.y+.2*ripple);
                     col+=mist*exp(-abs(q.x+.12*(ripple-.5))*13.)*smoothstep(.4,.83,ripple);
+                }
+                if(garden>.5){
+                    col=mix(col,col*vec3(.69,.64,1.15),.75);
+                    col=mix(col,vec3(.04,.055,.16)+col*.31,storm);
+                    float ribbon=.72+.08*sin(4.*st.x+clock*.45)+.03*sin(st.x*14.+clock*.7);
+                    col+=vec3(.08,.38,.48)*exp(-17.*abs(uv.y-ribbon))*(.44+beat*.4);
+                    float streak=fract(st.x*84.+st.y*24.);
+                    float drop=fract(st.y*5.+clock*2.7+hash(vec2(floor(st.x*84.+st.y*24.),1.)));
+                    col+=storm*.28*smoothstep(.935,1.,streak)*smoothstep(.72,1.,drop);
+                    float fork=.67+.09*sin(st.y*13.+floor(clock*1.6))+.032*noise(st*40.);
+                    col+=storm*vec3(.24,.51,.73)*beat*beat*exp(-190.*abs(uv.x-fork))*smoothstep(.42,.64,uv.y);
                 }
                 col*=1.-.29*dot(uv-.5,uv-.5);
                 gl_FragColor=vec4(col,1.);
@@ -262,6 +274,7 @@ final class Skyline implements GLSurfaceView.Renderer {
         float hero=menu?aspect*1.35f:-aspect*2.10f;
         accent=style==0?0x9fffe0:style==1?0xffdc86:0xff9b65;
         base=style==0?0x15404b:style==1?0x292843:0x43203d;
+        if(alt){accent=0x94dcff;base=0x282044;}
         glClear(GL_DEPTH_BUFFER_BIT|GL_COLOR_BUFFER_BIT);
         glDisable(GL_DEPTH_TEST);glUseProgram(sky);
         glUniform2f(glGetUniformLocation(sky,"size"),w,h);
@@ -269,8 +282,27 @@ final class Skyline implements GLSurfaceView.Renderer {
         glVertexAttribPointer(0,2,GL_FLOAT,false,0,screen);
         glUniform1f(glGetUniformLocation(sky,"clock"),phase);
         glUniform1f(glGetUniformLocation(sky,"theme"),style);
+        glUniform1f(glGetUniformLocation(sky,"garden"),alt?1:0);
+        glUniform1f(glGetUniformLocation(sky,"storm"),alt&&!menu?max(0,min(1,min(phase-71,95-phase))):0);
         glDrawArrays(GL_TRIANGLES,0,3);
         data.clear();valley(dist,phase);
+        if(alt){ // A migration of floating seed pods follows the storm front.
+            for(int i=0;i<7;i++){
+                float sx=18-((phase*1.45f+i*5.4f)%38),sy=3.63f+sn(phase+i)*.52f+i%3*.55f;
+                stone(sx,sy,-2,.34f,.15f,0x443570);
+                hoop(sx,sy,-1.7f,.28f+light*.055f,.018f,accent);
+                for(int j=0;j<3;j++)rod(sx,sy,sx+.26f*sn(phase+j),sy-.6f-j*.12f,-1.7f,.015f,accent);
+            }
+        }else if(style==0){
+            for(int i=0;i<20;i++){
+                float sx=(45+i*7.24f-(dist*.84f)%45)%45-22;
+                float sy=.49f+.52f*(1+sn(i*13.4))+min(1,phase/75)*.61f;
+                float rad=(.12f+.09f*light)*(.65f+min(1,phase/90));
+                rod(sx,0,sx,sy,-2,.024f,base);
+                for(int j=0;j<5;j++)stone(sx+rad*cs(j*1.257),sy+rad*sn(j*1.257),-1.6f,rad*.58f,rad*.74f,accent);
+                stone(sx,sy,-1.48f,rad*.68f,rad*.68f,GOLD);
+            }
+        }
         float start=-16;
         if(!menu){
             for(int i=0;i<r.events.size();i++){

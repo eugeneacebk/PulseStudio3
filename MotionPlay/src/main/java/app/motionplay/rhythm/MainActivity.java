@@ -1,6 +1,8 @@
 package app.motionplay.rhythm;
 
 import android.Manifest;
+import java.io.*;
+import java.util.ArrayList;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.*;
@@ -21,15 +23,15 @@ public final class MainActivity extends ComponentActivity {
     Neon neon;
     Nearby chat;
     static final String[] STYLES={"Туман · эмбиент","Прилив · электро","Пепел · брейкбит"};
+    static final String[] NAMES={"Семена света","Прилив","Пепел","Грозовой сад"};
     int style;
+    Exchange exchange;
+    Challenge duel;
     Uri chosen;
     void changeStyle(int i){
         if(!loading)load(null,i);
     }
-    void share(){
-        String s=neon.invite();
-        startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,s),"Поделиться открытием"));
-    }
+    void share(){exchange.panel();}
     Song song;
     boolean loading,active,camera;
     String title="Neon Run  •  120 BPM";
@@ -40,7 +42,7 @@ public final class MainActivity extends ComponentActivity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        chat=new Nearby(this);
+        exchange=new Exchange(this);chat=new Nearby(this);
         Skyline scene=new Skyline();
         surface=new android.opengl.GLSurfaceView(this);
         surface.setEGLContextClientVersion(2);
@@ -49,29 +51,56 @@ public final class MainActivity extends ComponentActivity {
         android.widget.FrameLayout layout=new android.widget.FrameLayout(this);
         layout.addView(surface);layout.addView(neon);
         setContentView(layout);
-        load(null,getPreferences(0).getInt("style",0));
+        load(null,getPreferences(0).getInt("track",0));
     }
     void message(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    void load(Uri uri,int choice){
+    void load(Uri uri,int choice){load(uri,choice,null,false);}
+    void load(Uri uri,int choice,Challenge requested,boolean bundle){
         if(loading)return;
         loading=true;
         worker.execute(()->{
             Song next=new Song();
+            File temp=null;
             try{
-                next.load(this,uri,choice);
+                ArrayList<Integer> grid=new ArrayList<>();
+                Challenge offer=requested;
+                Uri input=uri;
+                if(uri!=null&&"content".equals(uri.getScheme())){
+                    temp=File.createTempFile("audio-",".bin",getCacheDir());
+                    try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(temp)){
+                        if(bundle)offer=Challenge.read(in,grid,out);else Challenge.copy(in,out);
+                    }
+                    input=Uri.fromFile(temp);
+                }
+                next.load(this,input,offer==null?choice:offer.track);
+                if(offer!=null&&(!offer.id.equals(next.id)||offer.start>next.duration-3000))throw new IOException();
+                if(!grid.isEmpty()){
+                    if(grid.get(grid.size()-1)>next.duration)throw new IOException();
+                    next.chart.beats.clear();next.chart.beats.addAll(grid);
+                }
+                Challenge match=offer;
+                if(match!=null&&exchange.make(next,match).events.isEmpty())throw new IOException();
                 runOnUiThread(()->{
                     if(isDestroyed()){next.player.release();return;}
-                    if(song!=null)song.player.release();
-                    song=next;style=choice;chosen=uri;neon.world.style=style;
-                    getPreferences(0).edit().putInt("style",style).apply();
-                    title=uri==null?STYLES[style]:next.detected?"Мой трек  •  акценты":"Мой трек  •  ровный ритм";
+                    dispose();
+                    song=next;style=next.style;chosen=uri;neon.world.style=style;
+                    neon.world.alt=next.track==3;
+                    getPreferences(0).edit().putInt("track",next.track).apply();
+                    title=Exchange.shortName(next.name);
                     loading=false;
+                    duel=match;
+                    if(match!=null){if(choice==3&&match.start==65000&&match.points==0&&match.id.equals("B")&&active)start(false);else exchange.confirm();}
                 });
             }catch(Exception e){
-                next.player.release();
-                runOnUiThread(()->{loading=false;message("Не удалось открыть трек. Выбери другой MP3 длительностью от 3 секунд.");});
+                next.player.release();if(temp!=null)temp.delete();
+                runOnUiThread(()->{loading=false;message("Не удалось открыть трек или вызов. Нужен файл до 48 МБ от 3 секунд.");});
             }
         });
+    }
+    void dispose(){
+        if(song==null)return;
+        song.player.release();
+        if(song.local!=null&&song.local.getParentFile().equals(getCacheDir()))song.local.delete();
     }
     void choose(){
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE);
@@ -79,7 +108,8 @@ public final class MainActivity extends ComponentActivity {
     }
     @Override protected void onActivityResult(int req,int result,Intent i){
         super.onActivityResult(req,result,i);
-        if(req==2&&result==RESULT_OK&&i!=null&&i.getData()!=null)load(i.getData(),style);
+        if(req==2&&result==RESULT_OK&&i!=null&&i.getData()!=null)load(i.getData(),song==null?0:song.track);
+        if(req==6&&result==RESULT_OK&&i!=null&&i.getData()!=null)load(i.getData(),0,null,true);
     }
     void start(boolean motion){
         if(song==null||loading)return;
@@ -137,7 +167,7 @@ public final class MainActivity extends ComponentActivity {
     void home(){
         stopCamera();
         if(song!=null){song.player.pause();song.player.seekTo(0);}
-        neon.mode=0;neon.world.lobby=true;
+        duel=null;neon.mode=0;neon.world.lobby=true;
     }
     @Override public void onBackPressed(){if(neon.mode!=0)home();else super.onBackPressed();}
     @Override protected void onPause(){
@@ -152,7 +182,7 @@ public final class MainActivity extends ComponentActivity {
     }
     @Override protected void onDestroy(){
         chat.close();stopCamera();worker.shutdownNow();
-        if(song!=null)song.player.release();
+        dispose();
         super.onDestroy();
     }
 }

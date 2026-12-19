@@ -15,7 +15,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/standalone/.github/workflows"
           if [ -f MotionPlay/settings.gradle ]; then cd MotionPlay; fi
-          cp -r src settings.gradle build.gradle gradle.properties README.md PRODUCT.md "$RUNNER_TEMP/standalone/"
+          cp -r src settings.gradle build.gradle gradle.properties README.md "$RUNNER_TEMP/standalone/"
           cp "$GITHUB_WORKSPACE/.github/workflows/motionplay.yml" "$RUNNER_TEMP/standalone/.github/workflows/"
       - uses: actions/upload-artifact@v4
         with:
@@ -68,7 +68,7 @@ jobs:
           adb shell settings put system screen_off_timeout 600000
           adb install -t "$RUNNER_TEMP/MotionPlay.apk"
           adb shell am start -W -n app.motionplay.rhythm/.MainActivity
-          sleep 6
+          sleep 10
           mkdir -p "$RUNNER_TEMP/shots"
           cd "$RUNNER_TEMP/shots"
           adb exec-out screencap -p > menu.png
@@ -86,6 +86,16 @@ jobs:
           adb shell input tap 1070 620
           sleep 0.3
           adb exec-out screencap -p > jump.png
+          adb shell input keyevent 4
+          sleep 1
+          adb shell input tap 307 610
+          for n in {1..30}; do
+            if adb logcat -d -s MotionPlay:I | grep -q 'Echo playback started 65000'; then break; fi
+            sleep 1
+          done
+          adb logcat -d -s MotionPlay:I | grep 'Echo playback started 65000'
+          sleep 8
+          adb exec-out screencap -p > storm.png
           adb shell pidof app.motionplay.rhythm
           adb logcat -d -s MotionPlay:I | grep "Echo playback started"
           python3 - <<'PY'

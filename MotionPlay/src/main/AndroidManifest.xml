@@ -5,6 +5,9 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.front" android:required="false"/>
     <application android:label="MotionPlay" android:allowBackup="false" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="app.motionplay.rhythm.world" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/paths"/>
+        </provider>
         <activity android:name=".MainActivity" android:screenOrientation="sensorLandscape" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

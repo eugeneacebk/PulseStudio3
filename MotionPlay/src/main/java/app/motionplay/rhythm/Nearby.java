@@ -21,7 +21,7 @@ final class Nearby {
     TextView log;
     ScrollView scroll;
     Button send,share,accept;
-    int invitation=-1;
+    Challenge invitation;
     Nearby(MainActivity a){host=a;}
     void open(){
         if(Build.VERSION.SDK_INT>=31&&host.checkSelfPermission("android.permission.BLUETOOTH_CONNECT")!=PackageManager.PERMISSION_GRANTED){
@@ -50,10 +50,8 @@ final class Nearby {
         host.runOnUiThread(()->{
             if(id!=generation)return;
             if(log.length()>6000)log.setText("");
-            if(s.startsWith("Друг · MotionPlay • Долина эха.")){
-                for(int i=0;i<MainActivity.STYLES.length;i++)if(s.contains(MainActivity.STYLES[i])){
-                    invitation=i;accept.setEnabled(true);
-                }
+            if(s.startsWith("Друг · ")&&s.contains("MP1-")){
+                try{invitation=Challenge.parse(s);accept.setEnabled(true);}catch(IllegalArgumentException ignored){}
             }
             log.append(s+"\n");
             scroll.post(()->scroll.fullScroll(android.view.View.FOCUS_DOWN));
@@ -83,14 +81,14 @@ final class Nearby {
         box.addView(field);
         LinearLayout row=new LinearLayout(host);box.addView(row);
         send=new Button(host);send.setText("Отправить");row.addView(send);
-        share=new Button(host);share.setText("Мой стиль");row.addView(share);
-        invitation=-1;
+        share=new Button(host);share.setText("Вызов");row.addView(share);
+        invitation=null;
         accept=new Button(host);accept.setText("Принять");accept.setEnabled(false);row.addView(accept);
         send.setOnClickListener(v->{write(id,field.getText().toString());field.setText("");});
         share.setOnClickListener(v->write(id,host.neon.invite()));
         AlertDialog dialog=new AlertDialog.Builder(host).setView(box).setNegativeButton("Выйти",null).create();
         accept.setOnClickListener(v->{
-            if(invitation>=0){dialog.dismiss();host.changeStyle(invitation);}
+            if(invitation!=null){dialog.dismiss();host.exchange.accept(invitation);}
         });
         dialog.setOnDismissListener(d->{if(id==generation)close();});dialog.show();
         line(id,server?"Жду второго игрока…":"Подключение…");
