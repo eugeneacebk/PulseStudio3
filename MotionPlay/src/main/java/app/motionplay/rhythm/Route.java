@@ -50,7 +50,7 @@ final class Route {
         x+=Math.max(-dx,Math.min(dx,lane*2.15f-x));
         time=t;
         while(beat<beats.size()&&beats.get(beat)<=time)beat++;
-        while(gate<jumps.size() && time>=jumps.get(gate)+OPEN && lives>0){
+        while(gate<jumps.size() && time>jumps.get(gate)+OPEN && lives>0){
             int at=jumps.get(gate++);
             if(launch<=at+OPEN&&launch+AIR>=at+CLOSE){
                 chain++;
