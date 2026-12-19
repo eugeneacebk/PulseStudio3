@@ -39,7 +39,7 @@ jobs:
           name: MotionPlay-debug
           path: ${{ runner.temp }}/MotionPlay.apk
           if-no-files-found: error
-      - name: Launch NEON on Android emulator
+      - name: Launch Echo on Android emulator
         if: contains(github.event.head_commit.message, '[device-test]')
         timeout-minutes: 10
         run: |
@@ -79,15 +79,15 @@ jobs:
             echo "Touch at $x $y"
             adb shell input tap "$x" "$y"
             sleep 7
-            if adb logcat -d -s MotionPlay:I | grep -q 'NEON playback started'; then break; fi
+            if adb logcat -d -s MotionPlay:I | grep -q 'Echo playback started'; then break; fi
           done
           adb logcat -d | grep -iE 'motionplay|OpenGLRenderer|emulator.*audio' | tail -25 || true
-          adb exec-out screencap -p > rooftops.png
+          adb exec-out screencap -p > valley.png
           adb shell input tap 1070 620
-          sleep 1
+          sleep 0.3
           adb exec-out screencap -p > jump.png
           adb shell pidof app.motionplay.rhythm
-          adb logcat -d -s MotionPlay:I | grep "NEON playback started"
+          adb logcat -d -s MotionPlay:I | grep "Echo playback started"
           python3 - <<'PY'
           import struct
           from pathlib import Path
@@ -96,7 +96,7 @@ jobs:
               w,h=struct.unpack('>II',b[16:24])
               print(p,w,h,len(b))
               assert w>h and len(b)>15000
-          assert Path('menu.png').read_bytes()!=Path('rooftops.png').read_bytes()
+          assert Path('menu.png').read_bytes()!=Path('valley.png').read_bytes()
           PY
       - uses: actions/upload-artifact@v4
         if: always() && contains(github.event.head_commit.message, '[device-test]')

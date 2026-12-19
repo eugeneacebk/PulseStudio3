@@ -1,75 +1,65 @@
 package app.motionplay.rhythm;
-
-import java.util.ArrayList;
-import java.util.List;
-
-// All positions are derived from playback time. Rendering speed never changes the route.
+import java.util.*;
+import static java.lang.Math.*;
 final class Route {
-    static final int AIR=800, OPEN=150, CLOSE=560;
-    final int duration;
-    final List<Integer> beats;
-    final List<Integer> jumps=new ArrayList<>(), jewels=new ArrayList<>(), lanes=new ArrayList<>();
-    int time,gate,item,score,lives=3,chain,perfect,taken,launch=-1000,notice=-2000,beat;
-    float x;
-    int lane;
+    static final int AIR=820;
+    final int duration,style;
+    final List<Integer> beats,events=new ArrayList<>();
+    final List<Boolean> guards=new ArrayList<>();
+    int time,beat,index,score,perfect,combo,lives=4,notice=-2000,jumpAt=-2000,shieldAt=-2000,lastAction=-2000;
+    boolean cleared;
     String word="";
-    Route(List<Integer> source,int length){
-        duration=length;
-        beats=new ArrayList<>(source);
-        int next=length<6000?1500:3500;
-        for(int t:beats){
-            if(t>=next && t+1000<length){
-                jumps.add(t);
-                next=t+(t<length/2?2800:2000);
-            }
+    Route(List<Integer> grid,int duration,int style){
+        this.duration=duration;this.style=style;
+        beats=new ArrayList<>(grid);
+        int next=min(3200,duration-950);
+        for(int t:grid){
+            if(t<next||t>duration-600)continue;
+            int k=events.size();
+            boolean defend=switch(style){
+                case 0 -> k%4==2;
+                case 1 -> k%2==1;
+                default -> k%4!=0;
+            };
+            events.add(t);guards.add(defend);
+            next=t+new int[]{2000,1620,1320}[style];
         }
-        int last=0;
-        for(int t:beats){
-            if(t-last<850||t>length-350)continue;
-            boolean clear=true;
-            for(int j:jumps)if(t>=j-450 && t<j+850){clear=false;break;}
-            if(clear){
-                jewels.add(t);
-                lanes.add(new int[]{0,-1,0,1,1,0,-1,-1}[lanes.size()%8]);
-                last=t;
-            }
+        if(events.isEmpty()&&!grid.isEmpty()){
+            events.add(grid.get(grid.size()/2));guards.add(false);
         }
     }
-    void jump(){
-        if(time-launch>=AIR)launch=time;
+    boolean guard(){return index<events.size()&&guards.get(index);}
+    int until(){return index>=events.size()?99999:events.get(index)-time;}
+    int window(){return 215-25*style;}
+    void act(boolean shield){
+        if(time-lastAction<275||lives==0)return;
+        lastAction=time;
+        if(shield)shieldAt=time;
+        else if(time-jumpAt>=AIR)jumpAt=time;
     }
     float height(){
-        float q=(time-launch)/(float)AIR;
-        return q>=1?0:8.4f*q*(1-q);
-    }
-    int until(){return gate<jumps.size()?jumps.get(gate)-time:99999;}
-    void say(String s){word=s;notice=time;}
-    void advance(int t){
-        if(t<time||lives==0)return;
-        float dx=(t-time)*.012f;
-        x+=Math.max(-dx,Math.min(dx,lane*2.15f-x));
-        time=t;
-        while(beat<beats.size()&&beats.get(beat)<=time)beat++;
-        while(gate<jumps.size() && time>jumps.get(gate)+OPEN && lives>0){
-            int at=jumps.get(gate++);
-            if(launch<=at+OPEN&&launch+AIR>=at+CLOSE){
-                chain++;
-                boolean exact=Math.abs(launch-at)<=95;
-                if(exact)perfect++;
-                score+=(exact?200:100)+10*Math.min(chain,10);
-                say(exact?"В ТАКТ!":"ПРЫЖОК");
-            }else{
-                lives--;chain=0;say("−1 ЗАРЯД");
-            }
-        }
-        while(item<jewels.size()&&time>=jewels.get(item)){
-            if(Math.abs(x-lanes.get(item)*2.15f)<.94f&&height()<1.25f){
-                taken++;score+=50;say("+50");
-            }
-            item++;
-        }
+        float q=(time-jumpAt)/(float)AIR;
+        return q>=1?0:7.6f*q*(1-q);
     }
     float pulse(){
-        return beat==0?0:Math.max(0,1-(time-beats.get(beat-1))/330f);
+        return beat==0?0:max(0,1-(time-beats.get(beat-1))/330f);
+    }
+    void advance(int t){
+        if(t<time||lives==0)return;
+        time=t;
+        while(beat<beats.size()&&beats.get(beat)<=time)beat++;
+        while(index<events.size()&&until()<=0&&lives>0){
+            int dt=(guard()?shieldAt:jumpAt)-events.get(index);
+            if(abs(dt)<=window()&&lastAction==(guard()?shieldAt:jumpAt)){
+                combo++;boolean great=abs(dt)<=90;
+                if(great)perfect++;
+                score+=(great?200:100)+min(10,combo)*10;
+                word=great?"В РИТМ!":"ЕСТЬ!";
+            }else if(until() < -window()){
+                lives--;combo=0;word="−1 ИСКРА";
+            }else break;
+            notice=time;index++;
+        }
+        cleared=lives>0&&index==events.size()&&time>=duration-50;
     }
 }

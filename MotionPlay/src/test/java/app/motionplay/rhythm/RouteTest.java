@@ -1,40 +1,39 @@
 package app.motionplay.rhythm;
+import java.util.*;
 import org.junit.Test;
 import static org.junit.Assert.*;
-import java.util.ArrayList;
 public class RouteTest {
-    Route demo(){
+    Route map(int s){
         ArrayList<Integer> b=new ArrayList<>();
-        for(int i=1000;i<=31500;i+=500)b.add(i);
-        return new Route(b,32000);
+        for(int t=500;t<32000;t+=500)b.add(t);
+        return new Route(b,32000,s);
     }
-    @Test public void canFinish(){
-        Route r=demo();
-        assertTrue(r.jumps.size()>=8);
-        for(int t:r.jumps){
-            r.advance(t);r.jump();r.advance(t+400);
-            assertEquals(2.1f,r.height(),.001f);
-        }
-        r.advance(r.duration);
-        assertEquals(3,r.lives);assertEquals(r.jumps.size(),r.perfect);
-    }
-    @Test public void missedAndLate(){
-        Route r=demo();r.advance(4000);assertEquals(2,r.lives);
-        r.advance(32000);assertEquals(0,r.lives);
-    }
-    @Test public void inputWindow(){
-        for(int dt:new int[]{-241,-240,0,150,151}){
-            Route r=demo();int j=r.jumps.get(0);
-            r.advance(j+dt);r.jump();r.advance(j+600);
-            assertEquals(dt>=-240&&dt<=150?3:2,r.lives);
+    @Test public void allStylesReachFinish(){
+        for(int s=0;s<3;s++){
+            Route r=map(s);
+            assertTrue(r.guards.contains(true)&&r.guards.contains(false));
+            for(int t:r.events){
+                assertTrue(r.beats.contains(t));
+                r.advance(t);r.act(r.guard());r.advance(t+17);
+            }
+            r.advance(32000);assertTrue(r.cleared);
+            assertEquals(r.events.size(),r.perfect);
         }
     }
-    @Test public void everyCrystalReachable(){
-        Route r=demo();
-        for(int k=0;k<r.duration;k+=10){
-            if(r.item<r.lanes.size())r.lane=r.lanes.get(r.item);
-            r.advance(k);if(r.until()==0)r.jump();
+    @Test public void wrongActionAndSilence(){
+        Route r=map(1);r.advance(3500);r.act(true);r.advance(3800);
+        assertEquals(3,r.lives);r.advance(32000);assertEquals(0,r.lives);
+    }
+    @Test public void inclusiveBoundary(){
+        for(int d:new int[]{-216,-215,0,215,216}){
+            Route r=map(0);int t=r.events.get(0);
+            r.advance(t+d);r.act(false);r.advance(t+300);
+            assertEquals(Math.abs(d)<=215?4:3,r.lives);
         }
-        assertEquals(r.jewels.size(),r.taken);
+    }
+    @Test public void pulseFollowsAudio(){
+        Route r=map(1);r.advance(500);assertEquals(1,r.pulse(),.001);
+        r.advance(850);assertEquals(0,r.pulse(),.001);
+        r.advance(1000);assertEquals(1,r.pulse(),.001);
     }
 }

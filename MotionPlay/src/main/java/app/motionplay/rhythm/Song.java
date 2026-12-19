@@ -12,17 +12,20 @@ final class Song {
     final MediaPlayer player = new MediaPlayer();
     boolean detected;
     int duration;
-    void load(Context ctx, Uri uri) throws Exception {
+    int style;
+    void load(Context ctx, Uri uri,int choice) throws Exception {
+        style=choice;
+        int period=new int[]{750,500,400}[style];
         if(uri==null){
             File file=new File(ctx.getCacheDir(),"pulse.wav");
-            synth(file);
+            synth(file,period,style);
             player.setDataSource(file.getPath());
         } else player.setDataSource(ctx,uri);
         player.prepare();
         duration=min(60000,player.getDuration());
         if(duration<3000)throw new IOException("Короткий трек");
         if(uri==null){
-            for(int t=1000;t<=duration-400;t+=500) chart.beats.add(t);
+            for(int t=period;t<=duration-400;t+=period) chart.beats.add(t);
             detected=true;
         }else{
             decode(ctx,uri);
@@ -81,21 +84,33 @@ final class Song {
             ex.release();
         }
     }
-    private static void synth(File file) throws IOException {
-        int rate=22050,count=rate*32;
+    // Three original miniature scores: glass mallets, syncopated keys, broken bass.
+    static void synth(File file,int period,int style) throws IOException {
+        int rate=24000,count=rate*period*64/1000;
         ByteBuffer b=ByteBuffer.allocate(44+2*count).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(0x46464952).putInt(36+count*2).putInt(0x45564157).putInt(0x20746d66);
-        b.putInt(16).putShort((short)1).putShort((short)1).putInt(rate).putInt(rate*2);
-        b.putShort((short)2).putShort((short)16).putInt(0x61746164).putInt(count*2);
-        double[] notes={110,164.81,220,329.63,130.81,196,261.63,196,98,146.83,196,293.66,87.31,130.81,174.61,261.63};
-        java.util.Random rand=new java.util.Random(17);
+        b.putInt(16).putShort((short)1).putShort((short)1);
+        b.putInt(rate).putInt(rate*2).putShort((short)2).putShort((short)16).putInt(0x61746164).putInt(count*2);
+        double beat=period*.001;
+        int[][] melody={{0,7,12,16,14,12,7,4},{0,10,7,3,12,10,14,7},{0,0,7,3,0,10,7,12}};
+        int[] root={0,-5,3,-2,0,-5,7,-2};
+        java.util.Random rand=new java.util.Random(23);
         for(int i=0;i<count;i++){
-            double t=i/(double)rate,u=t%.5,v=t%.25;
-            double f=notes[(int)(t*4)%16];
-            double kick=sin(2*PI*(51*u+3*(1-exp(-38*u))))*exp(-12*u);
-            double lead=sin(2*PI*f*2*v)*exp(-9*v);
-            double hat=(rand.nextDouble()-.5)*exp(-65*v);
-            b.putShort((short)(17500*kick+7000*lead+6500*hat));
+            int n=i/(period*24);
+            double u=(i%(period*24))/(double)rate;
+            double f=110*pow(2,root[n/8]/12.);
+            int j=2*n+(u>=beat/2?1:0);
+            double v=u%(beat/2);
+            double a=2*PI*f*2*pow(2,melody[style][(j+(n/16)*2)%8]/12.)*v;
+            double lead=(sin(a)+.32*sin(a*2.01)+.17*sin(a*3.99))*exp(-v*(6+style*3))*min(1,v*400);
+            double kick=sin(2*PI*(51*u+3*(1-exp(-38*u))))*exp(-13*u);
+            double noise=rand.nextDouble()-.5;
+            double drum=noise*(exp(-v*75)*.26+(n%2==1?.7*exp(-u*21):0));
+            double bass=sin(PI*f*u)*sin(PI*u/beat);
+            if(style==2)bass=tanh(3*bass);
+            double pad=(sin(2*PI*f*u)+sin(3*PI*f*u))*sin(PI*u/beat);
+            double sample=.49*kick+.23*lead+.19*bass+drum+.10*pad;
+            b.putShort((short)(30000*tanh(sample)*min(1,(count-i)/3000.)));
         }
         try(FileOutputStream s=new FileOutputStream(file)){s.write(b.array());}
     }
