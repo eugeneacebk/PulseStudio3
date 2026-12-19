@@ -141,7 +141,7 @@ final class Arena extends View {
             c.drawRoundRect(left,h*(.50f-amp),left+w*.009f,h*(.50f+amp),8,8,p);
         }
         if(state==0){
-            label(c,"M O T I O N    /    0 1",.5f,.105f,.034f,mint);
+            label(c,"‹   Вернуться в NEON 3D",.5f,.105f,.034f,mint);
             label(c,"MotionPlay",.5f,.275f,.147f,white);
             label(c,host.loading?"Анализ музыки…":host.title,.5f,.43f,.049f,grey);
             button(c,.335f,.59f,"Играть руками",mint);
@@ -164,6 +164,7 @@ final class Arena extends View {
         float x=e.getX()/w,y=e.getY()/h;
         boolean left=x<.5f;
         if(state==0){
+            if(y<.19f){host.classic(false);return true;}
             if(host.loading||abs(abs(x-.5f)-.165f)>.15f)return true;
             if(abs(y-.59f)<.07f)host.start(left);
             else if(abs(y-.76f)<.07f){if(left)host.choose();else host.load(null);}

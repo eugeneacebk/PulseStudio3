@@ -18,6 +18,16 @@ import java.util.concurrent.*;
 
 public final class MainActivity extends ComponentActivity {
     Arena arena;
+    android.opengl.GLSurfaceView surface;
+    Neon neon;
+    boolean old;
+    void classic(boolean show){
+        old=show;
+        arena.setVisibility(show?View.VISIBLE:View.GONE);
+        neon.setVisibility(show?View.GONE:View.VISIBLE);
+        surface.setVisibility(show?View.GONE:View.VISIBLE);
+        if(show)arena.invalidate();else neon.invalidate();
+    }
     Song song;
     boolean loading,active,camera;
     String title="Neon Run  •  120 BPM";
@@ -29,7 +39,15 @@ public final class MainActivity extends ComponentActivity {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         arena=new Arena(this);
-        setContentView(arena);
+        Skyline scene=new Skyline();
+        surface=new android.opengl.GLSurfaceView(this);
+        surface.setEGLContextClientVersion(2);
+        surface.setRenderer(scene);
+        neon=new Neon(this,scene);
+        android.widget.FrameLayout layout=new android.widget.FrameLayout(this);
+        layout.addView(surface);layout.addView(neon);layout.addView(arena);
+        setContentView(layout);
+        classic(false);
         load(null);
     }
     void message(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
@@ -67,7 +85,7 @@ public final class MainActivity extends ComponentActivity {
             requestPermissions(new String[]{Manifest.permission.CAMERA},7);return;
         }
         camera=motion;
-        arena.prepare();
+        if(old)arena.prepare();else neon.begin();
         if(motion)openCamera();
     }
     @Override public void onRequestPermissionsResult(int req,String[] p,int[] result){
@@ -98,7 +116,7 @@ public final class MainActivity extends ComponentActivity {
                         int rot=proxy.getImageInfo().getRotationDegrees();
                         InputImage input=InputImage.fromMediaImage(proxy.getImage(),rot);
                         tracker.process(input).addOnSuccessListener(pose->{
-                            if(ticket==session)arena.updatePose(pose);
+                            if(ticket==session){if(old)arena.updatePose(pose);else neon.pose(pose);}
                         }).addOnFailureListener(err->{if(ticket==session)failCamera();})
                           .addOnCompleteListener(t->proxy.close());
                     }catch(Exception e){proxy.close();failCamera();}
@@ -116,16 +134,16 @@ public final class MainActivity extends ComponentActivity {
     void home(){
         stopCamera();
         if(song!=null){song.player.pause();song.player.seekTo(0);}
-        arena.state=0;
+        arena.state=0;neon.mode=0;neon.world.lobby=true;
     }
-    @Override public void onBackPressed(){if(arena.state!=0)home();else super.onBackPressed();}
+    @Override public void onBackPressed(){if(arena.state!=0||neon.mode!=0)home();else if(old)classic(false);else super.onBackPressed();}
     @Override protected void onPause(){
-        active=false;
+        active=false;neon.pause();surface.onPause();
         if(arena.state==2)arena.pause();
         super.onPause();
     }
     @Override protected void onResume(){
-        super.onResume();active=true;
+        super.onResume();active=true;surface.onResume();neon.invalidate();
         getWindow().getDecorView().setSystemUiVisibility(5894);
         arena.invalidate();
     }
