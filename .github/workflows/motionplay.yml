@@ -1,7 +1,7 @@
 name: MotionPlay APK
 on:
   push:
-    paths: ['**/MotionPlay/**', 'MotionPlay/**', 'src/**', '*.gradle', 'gradle.properties', '.github/workflows/motionplay.yml']
+    branches: [motionplay-prototype, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +11,17 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
+      - name: Package standalone sources
+        run: |
+          mkdir -p "$RUNNER_TEMP/standalone/.github/workflows"
+          if [ -f MotionPlay/settings.gradle ]; then cd MotionPlay; fi
+          cp -r src settings.gradle build.gradle gradle.properties README.md "$RUNNER_TEMP/standalone/"
+          cp "$GITHUB_WORKSPACE/.github/workflows/motionplay.yml" "$RUNNER_TEMP/standalone/.github/workflows/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MotionPlay-source
+          path: ${{ runner.temp }}/standalone
+          include-hidden-files: true
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
